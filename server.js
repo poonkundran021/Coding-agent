@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || '0.0.0.0';
 const REQUEST_TIMEOUT_MS = 30_000;
 const DOCUMENT_EXTRACTION_TIMEOUT_MS = 120_000;
 const MAX_MESSAGES = 40;
@@ -452,4 +452,7 @@ app.get('*', (_request, response) => response.sendFile(path.join(distDirectory, 
   if (error) response.status(404).send('Build the frontend with npm run build first.');
 }));
 
-app.listen(PORT, HOST, () => console.log(`JARVIS server listening on http://${HOST}:${PORT}`));
+const isVercel = Boolean(process.env.VERCEL);
+if (!isVercel) app.listen(PORT, HOST, () => console.log(`JARVIS server listening on http://${HOST}:${PORT}`));
+
+export default app;

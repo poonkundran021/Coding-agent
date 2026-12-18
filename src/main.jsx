@@ -88,10 +88,10 @@ function Composer({ onSend, onVoice, voiceListening, onAttach, document, onRemov
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') setMenuOpen(false);
     };
-    document.addEventListener('pointerdown', closeOnOutsideClick);
+    window.document.addEventListener('pointerdown', closeOnOutsideClick);
     window.addEventListener('keydown', closeOnEscape);
     return () => {
-      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      window.document.removeEventListener('pointerdown', closeOnOutsideClick);
       window.removeEventListener('keydown', closeOnEscape);
     };
   }, [menuOpen]);
@@ -159,7 +159,51 @@ function HistorySidebar({ conversations, activeId, search, setSearch, onSelect, 
   </aside>;
 }
 
-function App() {
+function LoginPage({ onLogin }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || 'Could not sign in.');
+      onLogin(data.username);
+    } catch (loginError) {
+      setError(loginError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return <main className="login-page">
+    <section className="login-card" aria-labelledby="login-title">
+      <div className="login-brand"><span className="brand-mark"><img src={jarvisLogo} alt="" /></span><b>JARVIS<span>.</span></b></div>
+      <p className="login-eyebrow">WELCOME</p>
+      <h1 id="login-title">Sign in to continue.</h1>
+      <p className="login-description">Enter your name and the app password.</p>
+      <form className="login-form" onSubmit={handleSubmit}>
+        <label htmlFor="login-username">Name</label>
+        <input id="login-username" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required maxLength={80} />
+        <label htmlFor="login-password">Password</label>
+        <input id="login-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
+        {error && <p className="login-error" role="alert">{error}</p>}
+        <button type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
+      </form>
+    </section>
+  </main>;
+}
+
+function AuthenticatedApp() {
   const [conversations, setConversations] = useState(readConversations);
   const [activeId, setActiveId] = useState(() => readConversations()[0]?.id);
   const [search, setSearch] = useState('');
@@ -354,6 +398,21 @@ function App() {
     {webConsent?.conversationId === activeId && <SearchConsent consent={webConsent} onChoose={chooseWebSearch} busy={pending === activeId} hasDocument={Boolean(activeDocument)} />}
     <Composer onSend={sendMessage} onVoice={toggleVoice} voiceListening={voiceListening} onAttach={handleAttach} document={activeDocument} onRemoveDocument={() => setDocuments((items) => { const next = { ...items }; delete next[activeId]; return next; })} uploading={uploadingId === activeId} inputRef={inputRef} notice={notice} text={draft} setText={setDraft} sending={pending === activeId} agent={selectedAgent} setAgent={setSelectedAgent} />
   </main></div>;
+}
+
+function App() {
+  const [auth, setAuth] = useState({ loading: true, authenticated: false, username: '' });
+
+  useEffect(() => {
+    fetch('/api/auth/session')
+      .then((response) => response.json())
+      .then((session) => setAuth({ loading: false, authenticated: Boolean(session.authenticated), username: session.username || '' }))
+      .catch(() => setAuth({ loading: false, authenticated: false, username: '' }));
+  }, []);
+
+  if (auth.loading) return <main className="login-page"><p className="login-loading">Loading…</p></main>;
+  if (!auth.authenticated) return <LoginPage onLogin={(username) => setAuth({ loading: false, authenticated: true, username })} />;
+  return <AuthenticatedApp />;
 }
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);
